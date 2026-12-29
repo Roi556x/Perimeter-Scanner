@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block nav_scan %}active{% endblock %}
+{% block title %}Новый скан — Perimeter Scanner{% endblock %}
+
+{% block content %}
+<h3 class="mb-4"><i class="fas fa-plus-circle me-2"></i>Новый скан</h3>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="custom_profile_id" value="" id="custom_profile_id_input">
+
+    <div class="row g-4">
+        <!-- Target -->
+        <div class="col-md-6">
+            <div class="stat-card h-100">
+                <h5 class="mb-3"><i class="fas fa-crosshairs me-2"></i>Цель</h5>
+
+                <div class="mb-3">
+                    <label class="form-label">Новая цель</label>
+                    <input type="text" name="new_target" class="form-control"
+                           placeholder="IP, домен, CIDR или URL">
+                    <small class="text-secondary">Примеры: 192.168.1.1, example.com, 10.0.0.0/24</small>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Или выберите существующую</label>
+                    <select name="target_id" class="form-select">
+                        <option value="">— не выбрано —</option>
+                        {% for t in targets %}
+                        <option value="{{ t.id }}"
+                                {% if preselect_target == t.id|stringformat:"d" %}selected{% endif %}>
+                            {{ t.name }} ({{ t.address }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile -->
+        <div class="col-md-6">
+            <div class="stat-card h-100">
+                <h5 class="mb-3"><i class="fas fa-sliders me-2"></i>Профиль</h5>
+
+                <div class="mb-3">
+                    <!-- Безопасный -->
+                    <div class="form-check mb-3 p-3 rounded profile-option"
+                         style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3)">
+                        <input class="form-check-input profile-radio" type="radio"
+                               name="profile" value="safe" id="prof_safe">
+                        <label class="form-check-label" for="prof_safe">
+                            <strong style="color:var(--accent-green)">🟢 Безопасный</strong><br>
+                            <small class="text-secondary">WHOIS + DNS + SSL + Headers. Без брутфорса.</small>
+                        </label>
+                    </div>
+
+                    <!-- Стандартный -->
+                    <div class="form-check mb-3 p-3 rounded profile-option"
+                         style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3)">
+                        <input class="form-check-input profile-radio" type="radio"
+                               name="profile" value="standard" id="prof_std" checked>
+                        <label class="form-check-label" for="prof_std">
+                            <strong style="color:var(--accent-blue)">🔵 Стандартный</strong><br>
+                            <small class="text-secondary">Nmap + httpx + SSL + Headers + Nikto. Рекомендуется.</small>
+                        </label>
+                    </div>
+
+                    <!-- Глубокий -->
+                    <div class="form-check mb-3 p-3 rounded profile-option"
+                         style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3)">
+                        <input class="form-check-input profile-radio" type="radio"
+                               name="profile" value="deep" id="prof_deep">
+                        <label class="form-check-label" for="prof_deep">
+                            <strong style="color:var(--accent-red)">🔴 Глубокий</strong><br>
+                            <small class="text-secondary">Все сканеры включая ffuf, SQLMap, Hydra. Долгий, агрессивный.</small>
+                        </label>
+                    </div>
+
+                    <!-- Кастомные профили -->
+                    {% for cp in custom_profiles %}
+                    <div class="form-check mb-3 p-3 rounded profile-option"
+                         style="background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.3)">
+                        <input class="form-check-input profile-radio custom-profile-radio" type="radio"
+                               name="profile" value="custom" id="prof_custom_{{ cp.id }}"
+                               data-profile-id="{{ cp.id }}">
+                        <label class="form-check-label" for="prof_custom_{{ cp.id }}">
+                            <strong style="color:#a855f7">🟣 {{ cp.name }}</strong>
+                            {% if cp.description %}
+                            <br><small class="text-secondary">{{ cp.description }}</small>
+                            {% endif %}
+                            <br>
+                            <small class="text-secondary">
+                                {% for s in cp.get_enabled_scanner_names %}
+                                    <span class="badge" style="background:rgba(168,85,247,0.3);color:#c084fc;font-weight:normal">{{ s }}</span>
+                                {% endfor %}
+                            </small>
+                        </label>
+                    </div>
+                    {% endfor %}
+
+                    <!-- Ссылка на создание профиля -->
+                    <div class="text-center">
+                        <a href="{% url 'profile_create' %}" class="text-secondary text-decoration-none">
+                            <small><i class="fas fa-plus me-1"></i>Создать свой профиль</small>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-primary btn-lg">
+            <i class="fas fa-rocket me-2"></i>Запустить сканирование
+        </button>
+    </div>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var hiddenInput = document.getElementById('custom_profile_id_input');
+    var allRadios = document.querySelectorAll('.profile-radio');
+
+    allRadios.forEach(function(radio) {
+        radio.addEventListener('change', function() {
+            if (this.classList.contains('custom-profile-radio')) {
+                hiddenInput.value = this.getAttribute('data-profile-id');
+            } else {
+                hiddenInput.value = '';
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,459 @@
+:root,
+html[data-theme="dark"] {
+    --bg-primary: #0f172a;
+    --bg-secondary: #1e293b;
+    --bg-card: #1e293b;
+    --bg-sidebar: #0a0e1a;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --border-color: #334155;
+    --accent-blue: #3b82f6;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --accent-orange: #f97316;
+    --accent-yellow: #eab308;
+    --accent-purple: #8b5cf6;
+    --sidebar-width: 250px;
+}
+
+html[data-theme="light"] {
+    --bg-primary: #f1f5f9;
+    --bg-secondary: #e2e8f0;
+    --bg-card: #ffffff;
+    --bg-sidebar: #ffffff;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --border-color: #cbd5e1;
+    --accent-blue: #2563eb;
+    --accent-green: #16a34a;
+    --accent-red: #dc2626;
+    --accent-orange: #ea580c;
+    --accent-yellow: #ca8a04;
+    --accent-purple: #7c3aed;
+}
+
+body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, sans-serif;
+}
+
+/* ─── Sidebar ─────────────────────────── */
+.sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-color);
+    overflow-y: auto;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-header {
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sidebar-logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.sidebar-brand {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.sidebar-brand small {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.sidebar-nav {
+    padding: 12px 0;
+    flex: 1;
+}
+
+.sidebar-section {
+    padding: 10px 16px 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-secondary);
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    padding: 9px 16px;
+    margin: 1px 8px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    gap: 10px;
+    transition: all 0.15s;
+}
+
+.nav-item:hover {
+    background: rgba(59,130,246,0.1);
+    color: var(--text-primary);
+}
+
+.nav-item.active {
+    background: rgba(59,130,246,0.15);
+    color: var(--accent-blue);
+}
+
+.nav-item i { width: 18px; text-align: center; font-size: 14px; }
+
+.nav-badge {
+    margin-left: auto;
+    background: var(--accent-red);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 10px;
+}
+
+/* ─── Main content ────────────────────── */
+.main-content {
+    margin-left: var(--sidebar-width);
+    padding: 24px 28px;
+    min-height: 100vh;
+}
+
+/* ─── Cards ───────────────────────────── */
+.stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.2s;
+}
+
+.stat-card:hover {
+    border-color: rgba(59,130,246,0.3);
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+/* ─── Tables ──────────────────────────── */
+.table-dark-custom {
+    color: var(--text-primary);
+}
+
+.table-dark-custom thead th {
+    background: rgba(0,0,0,0.2);
+    border-bottom: 1px solid var(--border-color);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    padding: 10px 12px;
+}
+
+.table-dark-custom tbody td {
+    border-bottom: 1px solid rgba(51,65,85,0.5);
+    padding: 10px 12px;
+    vertical-align: middle;
+}
+
+.table-dark-custom tbody tr:hover {
+    background: rgba(59,130,246,0.05);
+}
+
+/* ─── Badges ──────────────────────────── */
+.badge-critical { background: #ef4444 !important; color: #fff; }
+.badge-high { background: #f97316 !important; color: #fff; }
+.badge-medium { background: #eab308 !important; color: #000; }
+.badge-low { background: #3b82f6 !important; color: #fff; }
+.badge-info { background: #94a3b8 !important; color: #000; }
+
+/* ─── Risk badges ─────────────────────── */
+.risk-critical { color: var(--accent-red); }
+.risk-high { color: var(--accent-orange); }
+.risk-medium { color: var(--accent-yellow); }
+.risk-low { color: var(--accent-blue); }
+.risk-safe { color: var(--accent-green); }
+
+/* ─── Progress ────────────────────────── */
+.progress-bar-scanner {
+    height: 6px;
+    background: var(--border-color);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.progress-bar-scanner .fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+}
+
+/* ─── Forms ───────────────────────────── */
+.form-control, .form-select {
+    background: var(--bg-primary) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--accent-blue) !important;
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.25) !important;
+}
+
+/* ─── Score gauge ─────────────────────── */
+.score-circle {
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+    position: relative;
+}
+
+.score-circle .grade {
+    font-size: 4rem;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.score-circle .score-num {
+    font-size: 1.2rem;
+    color: var(--text-secondary);
+}
+
+.score-A { border: 6px solid var(--accent-green); }
+.score-B { border: 6px solid #86efac; }
+.score-C { border: 6px solid var(--accent-yellow); }
+.score-D { border: 6px solid var(--accent-orange); }
+.score-F { border: 6px solid var(--accent-red); }
+
+/* ─── Step status ─────────────────────── */
+.step-ok { color: var(--accent-green); }
+.step-fail { color: var(--accent-red); }
+.step-running { color: var(--accent-blue); }
+
+/* ─── Animations ──────────────────────── */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.fade-in { animation: fadeIn 0.3s ease-out; }
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+.pulse { animation: pulse 2s infinite; }
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+.spin { animation: spin 1s linear infinite; }
+
+/* ─── Scrollbar ───────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+
+/* ─── Responsive ──────────────────────── */
+@media (max-width: 768px) {
+    .sidebar { width: 60px; }
+    .sidebar .sidebar-brand,
+    .sidebar .nav-item span,
+    .sidebar .sidebar-section,
+    .sidebar .nav-badge { display: none; }
+    .sidebar .nav-item { justify-content: center; padding: 10px; margin: 1px 4px; }
+    .main-content { margin-left: 60px; padding: 16px; }
+}
+/* Применение светлой и тёмной темы */
+html[data-theme="light"] body {
+    background-color: var(--bg-primary) !important;
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] .sidebar {
+    background-color: var(--bg-sidebar) !important;
+}
+
+html[data-theme="light"] .main-content {
+    background-color: var(--bg-primary) !important;
+}
+
+html[data-theme="light"] .stat-card {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+/* Основной текст */
+html[data-theme="light"] body,
+html[data-theme="light"] .main-content {
+    color: #1e293b !important;
+}
+
+/* Заголовки и обычный текст */
+html[data-theme="light"] h1,
+html[data-theme="light"] h2,
+html[data-theme="light"] h3,
+html[data-theme="light"] h4,
+html[data-theme="light"] h5,
+html[data-theme="light"] h6,
+html[data-theme="light"] p,
+html[data-theme="light"] label,
+html[data-theme="light"] .form-label {
+    color: #1e293b;
+}
+
+/* Серый второстепенный текст */
+html[data-theme="light"] .text-muted,
+html[data-theme="light"] small,
+html[data-theme="light"] .text-secondary,
+html[data-theme="light"] .form-text {
+    color: #64748b !important;
+}
+
+/* Все таблицы */
+html[data-theme="light"] .table {
+    --bs-table-bg: #ffffff;
+    --bs-table-color: #1e293b;
+    --bs-table-border-color: #cbd5e1;
+    --bs-table-striped-bg: #f1f5f9;
+    --bs-table-striped-color: #1e293b;
+    --bs-table-hover-bg: #e2e8f0;
+    --bs-table-hover-color: #1e293b;
+
+    color: #1e293b !important;
+    background-color: #ffffff !important;
+}
+
+/* Заголовки таблиц */
+html[data-theme="light"] .table thead th {
+    background-color: #e2e8f0 !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* Ячейки таблиц */
+html[data-theme="light"] .table tbody td {
+    background-color: transparent;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* Чередование строк */
+html[data-theme="light"] .table-striped > tbody > tr:nth-of-type(odd) > * {
+    --bs-table-bg-type: #f1f5f9;
+    color: #1e293b;
+}
+
+/* Наведение на строки */
+html[data-theme="light"] .table-hover > tbody > tr:hover > * {
+    --bs-table-bg-state: #e2e8f0;
+    color: #1e293b;
+}
+
+/* Карточки */
+html[data-theme="light"] .card,
+html[data-theme="light"] .stat-card {
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* Ссылки */
+html[data-theme="light"] a:not(.nav-item):not(.btn) {
+    color: #2563eb;
+}
+
+/* Поля ввода */
+html[data-theme="light"] .form-control,
+html[data-theme="light"] .form-select {
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .form-control::placeholder {
+    color: #64748b !important;
+    opacity: 1;
+}
+
+/* Выпадающие меню */
+html[data-theme="light"] .dropdown-menu {
+    background-color: #ffffff;
+    border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .dropdown-item {
+    color: #1e293b;
+}
+
+html[data-theme="light"] .dropdown-item:hover {
+    background-color: #f1f5f9;
+    color: #1e293b;
+}
+
+
+/*  текст в поле ввода новой цели */
+html[data-theme="light"] input:not([type="radio"]):not([type="checkbox"]),
+html[data-theme="light"] textarea,
+html[data-theme="light"] select {
+    color: #1e293b !important;
+    background-color: #ffffff !important;
+}
+
+/* Текст, который пользователь вводит */
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1;
+}
+
+/* Автозаполнение браузера */
+html[data-theme="light"] input:-webkit-autofill {
+    -webkit-text-fill-color: #1e293b !important;
+    box-shadow: 0 0 0 1000px #ffffff inset !important;
+}
+/* Кнопка просмотра уязвимости */
+.vulnerability-view-btn {
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.vulnerability-view-btn:hover {
+    color: #ffffff !important;
+    background-color: var(--accent-blue) !important;
+    border-color: var(--accent-blue) !important;
+}
+

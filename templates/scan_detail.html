@@ -1,0 +1,535 @@
+{% extends "base.html" %}
+{% load scanner_tags %}
+{% block title %}Скан #{{ scan.id }} — Perimeter Scanner{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+        <h3>
+            <i class="fas fa-satellite-dish me-2"></i>Скан #{{ scan.id }}
+            <span id="status-badge">
+            {% if scan.status == "running" %}
+                <span class="badge bg-primary">
+                    <i class="fas fa-spinner fa-spin me-1"></i><span id="header-pct">{{ scan.progress }}</span>%
+                </span>
+            {% elif scan.status == "completed" %}
+                <span class="badge bg-success">
+                    <i class="fas fa-check me-1"></i>Завершён
+                </span>
+            {% elif scan.status == "failed" %}
+                <span class="badge bg-danger">Ошибка</span>
+            {% elif scan.status == "pending" %}
+                <span class="badge bg-secondary">
+                    <i class="fas fa-clock me-1"></i>Ожидает
+                </span>
+            {% endif %}
+            </span>
+        </h3>
+        <p class="text-secondary mb-0">
+            Цель: <code>{{ scan.target.address }}</code> |
+            Профиль: {{ scan.get_profile_display }} |
+            <span id="elapsed-time">{{ scan.created_at|time_ago }}</span>
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Дашборд
+        </a>
+        {% if scan.status == "running" or scan.status == "pending" %}
+        <form method="post" action="{% url 'scan_cancel' scan.id %}"
+              onsubmit="return confirm('Остановить сканирование?')" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="fas fa-stop me-1"></i>Остановить
+            </button>
+        </form>
+        {% endif %}
+        {% if scan.status == "completed" %}
+        <a href="{% url 'scan_score' scan.id %}" class="btn btn-outline-info btn-sm">
+            <i class="fas fa-chart-line me-1"></i>Оценка
+        </a>
+        <a href="{% url 'report_pdf' scan.id %}" class="btn btn-outline-danger btn-sm">
+            <i class="fas fa-file-pdf me-1"></i>PDF
+        </a>
+        <a href="{% url 'report_csv' scan.id %}" class="btn btn-outline-success btn-sm">
+            <i class="fas fa-file-csv me-1"></i>CSV
+        </a>
+		 <button id="btn-ai-analyze" class="btn btn-primary btn-sm" data-scan-id="{{ scan.id }}">
+            <i class="fas fa-robot me-1"></i>ИИ-анализ
+        </button>
+        {% endif %}
+    </div>    
+</div>
+
+<!-- Progress bar for running/pending scans -->
+{% if scan.status == "running" or scan.status == "pending" %}
+<div class="stat-card mb-4" id="progress-card"
+     data-scan-id="{{ scan.id }}"
+     data-progress="{{ scan.progress }}">
+    <div class="d-flex justify-content-between mb-1">
+        <div>
+            <span id="step-name" style="font-weight:600">{{ scan.current_step }}</span>
+            <span id="step-label" class="text-secondary ms-2" style="font-size:0.85rem"></span>
+        </div>
+        <span id="progress-pct">{{ scan.progress }}%</span>
+    </div>
+    <div class="progress-bar-scanner">
+        <div class="fill" id="progress-fill"></div>
+    </div>
+</div>
+{% endif %}
+
+<!-- БЛОК ВЫВОДА ИИ (Автоматически показывается, если есть сохраненный отчет) -->
+<div id="ai-report-container" class="stat-card mb-4" {% if not scan.ai_report %}style="display: none;"{% endif %}>
+    <h5 class="mb-3">
+        <i class="fas fa-robot me-2"></i>Описание поверхности атаки (LLM)
+        {% if scan.ai_report %}
+            <span class="badge bg-success ms-2" id="ai-status-badge">Готово</span>
+        {% else %}
+            <span class="badge bg-info ms-2" id="ai-status-badge">Анализ...</span>
+        {% endif %}
+    </h5>
+    <div id="ai-report-content" style="line-height: 1.6;"></div>
+</div>
+
+<!-- Summary cards -->
+{% if scan.status == "completed" %}
+<div class="row g-3 mb-4">
+    <div class="col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">Риск</small>
+            {% with scan.risk_level as rl %}
+            <div class="stat-value {% if rl == 'CRITICAL' %}risk-critical{% elif rl == 'HIGH' %}risk-high{% elif rl == 'MEDIUM' %}risk-medium{% elif rl == 'LOW' %}risk-low{% elif rl == 'SAFE' %}risk-safe{% else %}text-secondary{% endif %}"
+                 style="font-size:1.5rem">
+                {{ rl }}
+            </div>
+            {% endwith %}
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🔴 Critical</small>
+            <div class="stat-value" style="font-size:1.5rem;color:var(--accent-red)">
+                {% if sev_counts.critical %}{{ sev_counts.critical }}{% else %}0{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🟠 High</small>
+            <div class="stat-value" style="font-size:1.5rem;color:var(--accent-orange)">
+                {% if sev_counts.high %}{{ sev_counts.high }}{% else %}0{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🟡 Medium</small>
+            <div class="stat-value" style="font-size:1.5rem;color:var(--accent-yellow)">
+                {% if sev_counts.medium %}{{ sev_counts.medium }}{% else %}0{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🔵 Low</small>
+            <div class="stat-value" style="font-size:1.5rem;color:var(--accent-blue)">
+                {% if sev_counts.low %}{{ sev_counts.low }}{% else %}0{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">⏱ Время</small>
+            <div style="font-size:1.1rem;font-weight:700;margin-top:8px">
+                {{ scan.duration_display }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Steps + Vulns -->
+<div class="row g-4 mb-4">
+    <!-- Steps -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <h5 class="mb-3"><i class="fas fa-list-check me-2"></i>Шаги сканирования</h5>
+            <div id="steps-container">
+                {% for step in steps %}
+                <div class="scan-step-item">
+                    <div class="d-flex align-items-center justify-content-between py-2
+                         {% if not forloop.last %}border-bottom{% endif %}"
+                         style="border-color:var(--border-color)!important; cursor:pointer">
+                        <div class="d-flex align-items-center gap-2">
+                            {% if step.return_code == 0 %}
+                                <i class="fas fa-check-circle step-ok"></i>
+                            {% elif step.return_code == -1 %}
+                                <i class="fas fa-times-circle step-fail"></i>
+                            {% else %}
+                                <i class="fas fa-exclamation-circle"
+                                   style="color:var(--accent-yellow)"></i>
+                            {% endif %}
+                            <span>{{ step.scanner_name }}</span>
+                            <i class="fas fa-chevron-down ms-1" style="font-size:0.7rem;color:var(--text-muted)"></i>
+                        </div>
+                        <div class="text-end">
+                            {% if step.duration %}
+                            <small class="text-secondary">{{ step.duration.total_seconds|floatformat:1 }}с</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="scan-step-output" style="display:none">
+                        <pre style="max-height:300px;overflow:auto;font-size:0.75rem;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:6px;padding:10px;margin:8px 0;color:var(--text-secondary);white-space:pre-wrap;word-break:break-all">{{ step.raw_output|default:"Нет данных" }}</pre>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-secondary">Запуск сканирования...</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Vulnerabilities table -->
+    <div class="col-md-8">
+        <div class="stat-card h-100">
+            <h5 class="mb-3">
+                <i class="fas fa-bug me-2"></i>Уязвимости
+                <span class="badge bg-secondary ms-2" id="vulns-count-badge">{{ vulns_count }}</span>
+            </h5>
+            <div class="table-responsive">
+                <table class="table table-dark-custom mb-0">
+                    <thead>
+                        <tr>
+                            <th>Критичность</th>
+                            <th>Название</th>
+                            <th>Цель</th>
+                            <th>Порт</th>
+                            <th>Сканер</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="vulns-tbody">
+                        {% for v in vulns %}
+                        <tr>
+                            <td>{{ v.severity|severity_badge }}</td>
+                            <td>{{ v.title|truncatechars:60 }}</td>
+                            <td><code style="font-size:0.8rem">{{ v.target|truncatechars:25 }}</code></td>
+                            <td>{% if v.port %}{{ v.port }}{% else %}—{% endif %}</td>
+                            <td><small class="text-secondary">{{ v.scanner }}</small></td>
+                            <td>
+                               <a href="{% url 'vulnerability_detail' v.id %}"
+									class="btn btn-sm btn-outline-secondary vulnerability-view-btn">
+									<i class="fas fa-eye"></i>
+								</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-secondary py-4">
+                                <i class="fas fa-check-circle me-2"
+                                   style="color:var(--accent-green)"></i>
+                                Уязвимостей не обнаружено
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Встроенная функция для форматирования Markdown в HTML
+function formatAIResponse(text) {
+    if (!text) return '';
+    return text
+        // Заменяем LaTeX-стрелочки на HTML-символы
+        .replace(/\$rightarrow\$/g, '→')
+        .replace(/\\rightarrow/g, '→')
+        .replace(/\$Rightarrow\$/g, '⇒')
+        .replace(/\\Rightarrow/g, '⇒')
+        
+        // Заголовки
+        .replace(/^### (.*$)/gim, '<h5 class="mt-3" style="color: #60a5fa;">$1</h5>')
+        .replace(/^## (.*$)/gim, '<h4 class="mt-3" style="color: #60a5fa;">$1</h4>')
+        
+        // Жирный шрифт (**)
+        .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+        
+        // Маркированные списки (*)
+        .replace(/^\* (.*$)/gim, '<ul class="mb-2"><li>$1</li></ul>')
+        
+        // Переносы строк
+        .replace(/\n/g, '<br>');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+
+    // ─── Вывод сохраненного отчета (если он есть в базе) ───
+    var savedReport = `{{ scan.ai_report|escapejs }}`;
+    if (savedReport && savedReport.trim() !== '') {
+        var content = document.getElementById('ai-report-content');
+        if (content) {
+            content.innerHTML = formatAIResponse(savedReport);
+        }
+    }
+
+    var progressCard = document.getElementById('progress-card');
+    var fill = document.getElementById('progress-fill');
+    if (progressCard && fill) {
+        fill.style.width = progressCard.dataset.progress + '%';
+    }
+
+    // ─── Живой таймер ───────────────────────────────
+    var scanStatus = '{{ scan.status }}';
+    var scanId = '{{ scan.id }}';
+    var startedAt = null;
+    var elapsedEl = document.getElementById('elapsed-time');
+    var startedAtRaw = '{{ scan.started_at|date:"Y-m-d" }}T{{ scan.started_at|date:"H:i:s" }}';
+    if (startedAtRaw && startedAtRaw !== 'T') {
+        startedAt = new Date(startedAtRaw);
+    }
+
+    function formatDuration(seconds) {
+        var h = Math.floor(seconds / 3600);
+        var m = Math.floor((seconds % 3600) / 60);
+        var s = Math.floor(seconds % 60);
+        if (h > 0) return h + 'ч ' + m + 'м ' + s + 'с';
+        if (m > 0) return m + 'м ' + s + 'с';
+        return s + 'с';
+    }
+
+    function updateTimer() {
+        if (!startedAt || !elapsedEl) return;
+        if (scanStatus !== 'running' && scanStatus !== 'pending') return;
+        var now = new Date();
+        var diff = Math.floor((now - startedAt) / 1000);
+        elapsedEl.textContent = '⏱ ' + formatDuration(diff);
+    }
+
+    if (scanStatus === 'running' || scanStatus === 'pending') {
+        updateTimer();
+        setInterval(updateTimer, 1000);
+    }
+
+    // ─── Раскрытие шагов по клику ──────────────────
+    function bindStepClicks() {
+        document.querySelectorAll('.scan-step-item').forEach(function(item) {
+            if (item.dataset.bound) return;
+            item.dataset.bound = '1';
+
+            var header = item.querySelector('.d-flex');
+            var outputDiv = item.querySelector('.scan-step-output');
+            if (!header || !outputDiv) return;
+
+            header.addEventListener('click', function() {
+                var isHidden = outputDiv.style.display === 'none';
+                outputDiv.style.display = isHidden ? 'block' : 'none';
+                var chevron = header.querySelector('.fa-chevron-down, .fa-chevron-up');
+                if (chevron) {
+                    if (isHidden) {
+                        chevron.classList.remove('fa-chevron-down');
+                        chevron.classList.add('fa-chevron-up');
+                    } else {
+                        chevron.classList.remove('fa-chevron-up');
+                        chevron.classList.add('fa-chevron-down');
+                    }
+                }
+            });
+        });
+    }
+
+    bindStepClicks();
+
+    // ─── Polling ────────────────────────────────────
+    if (scanStatus === 'running' || scanStatus === 'pending') {
+        var refreshTimer = setInterval(function() {
+            fetch('/api/scan/' + scanId + '/progress/')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var pctEl = document.getElementById('progress-pct');
+                    var fillEl = document.getElementById('progress-fill');
+                    var stepEl = document.getElementById('step-name');
+                    var labelEl = document.getElementById('step-label');
+                    var headerPct = document.getElementById('header-pct');
+
+                    if (pctEl) pctEl.textContent = data.progress + '%';
+                    if (fillEl) fillEl.style.width = data.progress + '%';
+                    if (stepEl) stepEl.textContent = data.current_step || 'Запуск...';
+                    if (labelEl) labelEl.textContent = data.current_step_label ? '— ' + data.current_step_label : '';
+                    if (headerPct) headerPct.textContent = data.progress;
+
+                    if (data.started_at && !startedAt) {
+                        startedAt = new Date(data.started_at);
+                    }
+
+                    updateSteps(data.steps);
+                    updateVulns(data.vulns, data.vulns_count);
+
+                    if (scanStatus === 'pending' && data.status === 'running') {
+                        var statusBadge = document.getElementById('status-badge');
+                        if (statusBadge) {
+                            statusBadge.innerHTML = '<span class="badge bg-primary">' +
+                                '<i class="fas fa-spinner fa-spin me-1"></i>' +
+                                '<span id="header-pct">' + data.progress + '</span>%</span>';
+                        }
+                        scanStatus = 'running';
+                    }
+
+                    if (data.status === 'completed' || data.status === 'failed') {
+                        clearInterval(refreshTimer);
+                        setTimeout(function() { location.reload(); }, 500);
+                    }
+                })
+                .catch(function(err) {
+                    console.error('Progress fetch error:', err);
+                });
+        }, 2000);
+    }
+
+    // ─── Обновление шагов ───────────────────────────
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function updateSteps(steps) {
+        var container = document.getElementById('steps-container');
+        if (!container) return;
+
+        if (steps.length === 0) {
+            container.innerHTML = '<p class="text-secondary">Запуск сканирования...</p>';
+            return;
+        }
+
+        var html = '';
+        steps.forEach(function(step, idx) {
+            var icon = '';
+            if (step.return_code === 0) {
+                icon = '<i class="fas fa-check-circle step-ok"></i>';
+            } else if (step.return_code === -1) {
+                icon = '<i class="fas fa-times-circle step-fail"></i>';
+            } else if (step.return_code === -2) {
+                icon = '<i class="fas fa-forward" style="color:var(--accent-yellow)"></i>';
+            } else {
+                icon = '<i class="fas fa-exclamation-circle" style="color:var(--accent-yellow)"></i>';
+            }
+
+            var duration = step.duration !== null ? step.duration + 'с' : '';
+            var border = idx < steps.length - 1 ? 'border-bottom' : '';
+            var rawText = escapeHtml(step.raw_output || 'Нет данных');
+
+            html += '<div class="scan-step-item">' +
+                '<div class="d-flex align-items-center justify-content-between py-2 ' +
+                border + '" style="border-color:var(--border-color)!important; cursor:pointer">' +
+                '<div class="d-flex align-items-center gap-2">' +
+                icon + '<span>' + escapeHtml(step.scanner_name) + '</span>' +
+                '<i class="fas fa-chevron-down ms-1" style="font-size:0.7rem;color:var(--text-muted)"></i>' +
+                '</div>' +
+                '<div class="text-end"><small class="text-secondary">' + duration + '</small></div></div>' +
+                '<div class="scan-step-output" style="display:none">' +
+                '<pre style="max-height:300px;overflow:auto;font-size:0.75rem;background:var(--bg-primary);' +
+                'border:1px solid var(--border-color);border-radius:6px;padding:10px;margin:8px 0;' +
+                'color:var(--text-secondary);white-space:pre-wrap;word-break:break-all">' +
+                rawText + '</pre></div></div>';
+        });
+
+        container.innerHTML = html;
+        bindStepClicks();
+    }
+
+    // ─── Обновление уязвимостей ─────────────────────
+    function updateVulns(vulns, count) {
+        var badge = document.getElementById('vulns-count-badge');
+        var tbody = document.getElementById('vulns-tbody');
+        if (!tbody) return;
+
+        if (badge) badge.textContent = count;
+
+        if (vulns.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-4">' +
+                '<i class="fas fa-check-circle me-2" style="color:var(--accent-green)"></i>' +
+                'Уязвимостей не обнаружено</td></tr>';
+            return;
+        }
+
+        var html = '';
+        vulns.forEach(function(v) {
+            var badgeStyles = {
+                'critical': 'background:rgba(239,68,68,.15); color:#ef4444;',
+                'high':     'background:rgba(249,115,22,.15); color:#f97316;',
+                'medium':   'background:rgba(234,179,8,.15);  color:#eab308;',
+                'low':      'background:rgba(59,130,246,.15);  color:#3b82f6;',
+                'info':     'background:rgba(100,116,139,.15); color:#94a3b8;'
+            };
+            var style = badgeStyles[v.severity] || badgeStyles['info'];
+
+            html += '<tr>' +
+                '<td><span class="badge" style="' + style + '">' + v.severity.toUpperCase() + '</span></td>' +
+                '<td>' + escapeHtml(v.title) + '</td>' +
+                '<td><code style="font-size:0.8rem">' + escapeHtml(v.target) + '</code></td>' +
+                '<td>' + (v.port || '—') + '</td>' +
+                '<td><small class="text-secondary">' + escapeHtml(v.scanner) + '</small></td>' +
+                '<td><a href="/vulnerability/' + v.id + '/" class="btn btn-sm btn-outline-light">' +
+                '<i class="fas fa-eye"></i></a></td></tr>';
+        });
+
+        tbody.innerHTML = html;
+    }
+
+    // ─── ИИ-Анализ через LM Studio ──────────────────
+    var btnAI = document.getElementById('btn-ai-analyze');
+    if (btnAI) {
+        btnAI.addEventListener('click', function() {
+            var scanId = this.dataset.scanId;
+            var btn = this;
+            var container = document.getElementById('ai-report-container');
+            var content = document.getElementById('ai-report-content');
+            var badge = document.getElementById('ai-status-badge');
+
+            container.style.display = 'block';
+            content.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Нейросеть анализирует данные сканирования. Это может занять несколько минут';
+            badge.className = 'badge bg-warning text-dark';
+            badge.textContent = 'В процессе...';
+            btn.disabled = true;
+
+            fetch('/api/ai-analyze/' + scanId + '/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            })
+            .then(function(response) {
+                return response.json().then(function(data) {
+                    return { status: response.status, data: data };
+                });
+            })
+            .then(function(res) {
+                if (res.status !== 200 || res.data.error) {
+                    throw new Error(res.data.error || 'Неизвестная ошибка сервера');
+                }
+                
+                content.innerHTML = formatAIResponse(res.data.report);
+                badge.className = 'badge bg-success';
+                badge.textContent = 'Готово';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-redo me-1"></i>Повторить анализ';
+            })
+            .catch(function(error) {
+                content.innerHTML = '<span class="text-danger"><b>Ошибка:</b> ' + error.message + '</span>';
+                badge.className = 'badge bg-danger';
+                badge.textContent = 'Ошибка';
+                btn.disabled = false;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

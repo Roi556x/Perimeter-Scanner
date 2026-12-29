@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Редактирование профиля — {{ profile.name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h2 class="mb-4">
+            <i class="bi bi-pencil"></i> Редактирование: {{ profile.name }}
+        </h2>
+
+        {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <!-- Основные данные -->
+            <div class="card bg-dark border-secondary mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Основное</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Название профиля *</label>
+                        <input type="text" name="name" class="form-control bg-dark text-light border-secondary"
+                               value="{{ profile.name }}" required maxlength="100">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Описание</label>
+                        <textarea name="description" class="form-control bg-dark text-light border-secondary"
+                                  rows="2">{{ profile.description }}</textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Сканеры -->
+            <div class="card bg-dark border-secondary mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Инструменты</h5>
+                    <div>
+                        <button type="button" class="btn btn-outline-success btn-sm" onclick="toggleAll(true)">
+                            Включить все
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleAll(false)">
+                            Выключить все
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% for key, info in scanners_data.items %}
+                    <div class="scanner-block border border-secondary rounded p-3 mb-3">
+                        <div class="form-check form-switch d-flex align-items-center justify-content-between">
+                            <div>
+                                <input class="form-check-input scanner-toggle"
+                                       type="checkbox"
+                                       name="enabled_{{ key }}"
+                                       id="toggle_{{ key }}"
+                                       data-scanner="{{ key }}"
+                                       {% if info.enabled %}checked{% endif %}>
+                                <label class="form-check-label" for="toggle_{{ key }}">
+                                    <strong>{{ info.label }}</strong>
+                                    <span class="text-muted ms-2">— {{ info.description }}</span>
+                                </label>
+                            </div>
+                            {% if info.binary %}
+                            <span class="badge bg-secondary">{{ info.binary }}</span>
+                            {% else %}
+                            <span class="badge bg-dark">Встроенный</span>
+                            {% endif %}
+                        </div>
+
+                        {% if info.has_args %}
+                        <div class="args-block mt-3" id="args_block_{{ key }}" style="display:none">
+                            <label class="form-label small text-muted">
+                                Аргументы командной строки:
+                            </label>
+                            <input type="text"
+                                   name="args_{{ key }}"
+                                   class="form-control form-control-sm bg-dark text-light border-secondary font-monospace"
+                                   value="{{ info.args }}"
+                                   placeholder="{{ info.default_args }}">
+                            <div class="form-text text-muted">
+                                По умолчанию: <code>{{ info.default_args }}</code>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-warning">
+                    <i class="bi bi-check-lg"></i> Сохранить изменения
+                </button>
+                <a href="{% url 'settings' %}" class="btn btn-outline-secondary">Отмена</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.scanner-toggle').forEach(function(toggle) {
+        toggle.addEventListener('change', function() {
+            var scanner = this.getAttribute('data-scanner');
+            var argsBlock = document.getElementById('args_block_' + scanner);
+            if (argsBlock) {
+                argsBlock.style.display = this.checked ? 'block' : 'none';
+            }
+        });
+
+        // Инициализация: показать аргументы для уже включённых сканеров
+        var scanner = toggle.getAttribute('data-scanner');
+        var argsBlock = document.getElementById('args_block_' + scanner);
+        if (argsBlock) {
+            argsBlock.style.display = toggle.checked ? 'block' : 'none';
+        }
+    });
+});
+
+function toggleAll(state) {
+    document.querySelectorAll('.scanner-toggle').forEach(function(toggle) {
+        toggle.checked = state;
+        var event = new Event('change');
+        toggle.dispatchEvent(event);
+    });
+}
+</script>
+{% endblock %}

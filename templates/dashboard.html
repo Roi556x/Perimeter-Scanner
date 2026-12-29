@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% load scanner_tags %}
+{% block nav_dash %}active{% endblock %}
+{% block title %}Дашборд — Perimeter Scanner{% endblock %}
+
+{% block content %}
+<h3 class="mb-4"><i class="fas fa-gauge-high me-2"></i>Дашборд</h3>
+
+<!-- Stats row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary"><i class="fas fa-crosshairs"></i> Целей</small>
+            <div class="stat-value" style="font-size:1.8rem">{{ targets_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary"><i class="fas fa-satellite-dish"></i> Сканов</small>
+            <div class="stat-value" style="font-size:1.8rem">{{ total_scans }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🔴 Critical</small>
+            <div class="stat-value" style="font-size:1.8rem;color:var(--accent-red)">{{ crit }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🟠 High</small>
+            <div class="stat-value" style="font-size:1.8rem;color:var(--accent-orange)">{{ high }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary">🟡 Medium</small>
+            <div class="stat-value" style="font-size:1.8rem;color:var(--accent-yellow)">{{ medium }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="stat-card text-center py-3">
+            <small class="text-secondary"><i class="fas fa-spinner fa-spin"></i> Активных</small>
+            <div class="stat-value" style="font-size:1.8rem;color:var(--accent-blue)">{{ running }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-md-8">
+        <div class="stat-card">
+            <h5 class="mb-3"><i class="fas fa-chart-area me-2"></i>Тренд уязвимостей (14 дней)</h5>
+            <div style="position:relative; height:260px;">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <h5 class="mb-3"><i class="fas fa-chart-pie me-2"></i>По критичности</h5>
+            <div id="sevChartWrap" style="position:relative; height:260px;">
+                <canvas id="sevChart"></canvas>
+                <div id="sevEmpty" class="d-none text-center text-secondary"
+                     style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
+                    <i class="fas fa-shield-halved fa-2x mb-2 d-block" style="opacity:.3"></i>
+                    Нет данных
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent scans -->
+<div class="stat-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0"><i class="fas fa-clock-rotate-left me-2"></i>Последние сканы</h5>
+        <a href="{% url 'scan_create' %}" class="btn btn-sm btn-primary">
+            <i class="fas fa-plus me-1"></i>Новый скан
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-dark-custom mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Цель</th>
+                    <th>Профиль</th>
+                    <th>Статус</th>
+                    <th>Риск</th>
+                    <th>Уязвимости</th>
+                    <th>Время</th>
+                    <th>Дата</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for scan in scans %}
+                <tr>
+                    <td>{{ scan.id }}</td>
+                    <td><code>{{ scan.target.address }}</code></td>
+                    <td>
+                        <span class="badge {% if scan.profile == 'safe' %}bg-success{% elif scan.profile == 'deep' %}bg-danger{% else %}bg-primary{% endif %}">
+                            {{ scan.get_profile_display }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if scan.status == "running" %}
+                            <span class="badge bg-primary"><i class="fas fa-spinner fa-spin me-1"></i>{{ scan.progress }}%</span>
+                        {% elif scan.status == "completed" %}
+                            <span class="badge bg-success"><i class="fas fa-check me-1"></i>Готово</span>
+                        {% elif scan.status == "failed" %}
+                            <span class="badge bg-danger">Ошибка</span>
+                        {% elif scan.status == "pending" %}
+                            <span class="badge bg-secondary">Ожидает</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ scan.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% with scan.risk_level as rl %}
+                            {% if rl == "CRITICAL" %}
+                                <strong class="risk-critical">{{ rl }}</strong>
+                            {% elif rl == "HIGH" %}
+                                <strong class="risk-high">{{ rl }}</strong>
+                            {% elif rl == "MEDIUM" %}
+                                <strong class="risk-medium">{{ rl }}</strong>
+                            {% elif rl == "LOW" %}
+                                <strong class="risk-low">{{ rl }}</strong>
+                            {% elif rl == "SAFE" %}
+                                <strong class="risk-safe">{{ rl }}</strong>
+                            {% else %}
+                                <span class="text-secondary">—</span>
+                            {% endif %}
+                        {% endwith %}
+                    </td>
+                    <td>
+                        {% if scan.summary and scan.summary.severity_counts %}
+                            {% with scan.summary.severity_counts as sc %}
+                                {% if sc.critical %}<span class="text-danger fw-bold">{{ sc.critical }}C</span> {% endif %}
+                                {% if sc.high %}<span class="text-warning fw-bold">{{ sc.high }}H</span> {% endif %}
+                                {% if sc.medium %}<span style="color:var(--accent-yellow)">{{ sc.medium }}M</span> {% endif %}
+                                {% if sc.low %}<span class="text-info">{{ sc.low }}L</span> {% endif %}
+                            {% endwith %}
+                        {% elif scan.summary and scan.summary.total_vulnerabilities != None %}
+                            {{ scan.summary.total_vulnerabilities }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td>
+                        <small class="text-secondary">
+                        {% if scan.completed_at and scan.started_at %}
+                            {% widthratio scan.completed_at|timeuntil:scan.started_at 1 1 as dur %}
+                            {{ scan.started_at|timesince:scan.completed_at }}
+                        {% elif scan.status == "running" %}
+                            <i class="fas fa-spinner fa-spin"></i>
+                        {% else %}
+                            —
+                        {% endif %}
+                        </small>
+                    </td>
+                    <td><small>{{ scan.created_at|time_ago }}</small></td>
+                    <td>
+                        <a href="{% url 'scan_detail' scan.id %}" class="btn btn-sm btn-outline-light">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="text-center text-secondary py-4">
+                        <i class="fas fa-inbox me-2"></i>Сканов пока нет.
+                        <a href="{% url 'scan_create' %}">Запустить первый</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const trendLabels = JSON.parse('{{ trend_labels|escapejs }}');
+const trendData   = JSON.parse('{{ trend_data|escapejs }}');
+const sevLabels   = JSON.parse('{{ severity_labels|escapejs }}');
+const sevData     = JSON.parse('{{ severity_data|escapejs }}');
+
+/* ── Trend chart ─────────────────────────────────────── */
+const trendEl = document.getElementById('trendChart');
+if (trendEl) {
+    if (trendLabels.length > 0) {
+
+        const isLightTheme =
+            document.documentElement.dataset.theme === 'light';
+
+        new Chart(trendEl.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: trendLabels,
+                datasets: [{
+                    label: 'Уязвимости',
+                    data: trendData,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59,130,246,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: isLightTheme ? '#1e293b' : '#e2e8f0'
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: isLightTheme ? '#ffffff' : '#1e293b',
+                        titleColor: isLightTheme ? '#1e293b' : '#e2e8f0',
+                        bodyColor: isLightTheme ? '#1e293b' : '#e2e8f0',
+                        borderColor: isLightTheme ? '#cbd5e1' : '#334155',
+                        borderWidth: 1,
+                    },
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            color: isLightTheme ? '#64748b' : '#94a3b8'
+                        },
+                        grid: {
+                            display: false
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: isLightTheme ? '#64748b' : '#94a3b8',
+                            stepSize: 1,
+                            precision: 0
+                        },
+                        grid: {
+                            color: isLightTheme
+                                ? 'rgba(148,163,184,0.15)'
+                                : '#1e293b'
+                        },
+                    },
+                },
+            }
+        });
+    } else {
+        trendEl.parentNode.innerHTML =
+            '<div class="text-center text-secondary py-5">' +
+            '<i class="fas fa-chart-line fa-2x mb-2 d-block" style="opacity:.3"></i>' +
+            'Нет данных за 14 дней</div>';
+    }
+}
+
+/* ── Severity doughnut ───────────────────────────────── */
+const sevEl = document.getElementById('sevChart');
+if (sevEl) {
+    const hasData = sevData.some(v => v > 0);
+
+    // Цвета привязаны к лейблам, а не к позиции
+    const sevColorMap = {
+        'Critical': '#ef4444',
+        'High':     '#f97316',
+        'Medium':   '#eab308',
+        'Low':      '#3b82f6',
+        'Info':     '#64748b',
+    };
+    const sevColors = sevLabels.map(l => sevColorMap[l] || '#64748b');
+
+    if (hasData) {
+        new Chart(sevEl.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: sevLabels,
+                datasets: [{
+                    data: sevData,
+                    backgroundColor: sevColors,
+                    borderWidth: 0,
+                    hoverOffset: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '60%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: '#e2e8f0', padding: 12, usePointStyle: true },
+                    },
+                    tooltip: {
+                        backgroundColor: '#1e293b',
+                        titleColor: '#e2e8f0',
+                        bodyColor: '#e2e8f0',
+                        borderColor: '#334155',
+                        borderWidth: 1,
+                    },
+                },
+            }
+        });
+    } else {
+        sevEl.style.display = 'none';
+        document.getElementById('sevEmpty').classList.remove('d-none');
+    }
+}
+</script>
+{% endblock %}

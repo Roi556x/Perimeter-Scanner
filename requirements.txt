@@ -1,0 +1,18 @@
+django>=4.2,<5.0
+
+# Сканирование
+requests>=2.31
+python-nmap>=0.7
+dnspython>=2.4
+python-whois>=0.9
+paramiko>=3.3
+
+# Парсинг
+beautifulsoup4>=4.12
+lxml>=4.9
+
+# Отчёты
+reportlab>=4.0
+
+# Сборка exe
+pyinstaller>=6.0

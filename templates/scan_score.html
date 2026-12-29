@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load scanner_tags %}
+{% block title %}Оценка — Скан #{{ scan.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-chart-line me-2"></i>Оценка безопасности — Скан #{{ scan.id }}</h3>
+    <a href="{% url 'scan_detail' scan.id %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left me-1"></i>К результатам
+    </a>
+</div>
+
+<div class="row g-4">
+    <!-- Score circle -->
+    <div class="col-md-4">
+        <div class="stat-card text-center">
+            <div class="score-circle score-{{ score.grade }}" style="margin:20px auto">
+                {% with scan.risk_level as rl %}
+                <div class="grade {% if rl == 'CRITICAL' %}risk-critical{% elif rl == 'HIGH' %}risk-high{% elif rl == 'MEDIUM' %}risk-medium{% elif rl == 'LOW' %}risk-low{% elif rl == 'SAFE' %}risk-safe{% endif %}">
+                    {{ score.grade }}
+                </div>
+                {% endwith %}
+                <div class="score-num">{{ score.total_score }} / 100</div>
+            </div>
+            <p class="text-secondary">
+                {% if score.grade == "A" %}Отличная защита периметра
+                {% elif score.grade == "B" %}Хорошая защита с мелкими проблемами
+                {% elif score.grade == "C" %}Средний уровень, требует внимания
+                {% elif score.grade == "D" %}Слабая защита, много проблем
+                {% else %}Критическое состояние
+                {% endif %}
+            </p>
+            <p class="mb-0">
+                <small class="text-secondary">
+                    Цель: <code>{{ scan.target.address }}</code><br>
+                    Профиль: {{ scan.get_profile_display }}
+                </small>
+            </p>
+        </div>
+    </div>
+
+    <!-- Breakdown -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <h5 class="mb-3"><i class="fas fa-chart-bar me-2"></i>Разбивка</h5>
+
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Уязвимости (50%)</span>
+                    <span>{{ score.breakdown.vulnerabilities }}</span>
+                </div>
+                <div class="progress" style="height:8px;background:var(--border-color)">
+                    <div class="progress-bar bg-danger score-bar"
+                         data-width="{{ score.breakdown.vulnerabilities }}"></div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Открытые порты (25%)</span>
+                    <span>{{ score.breakdown.open_ports }}</span>
+                </div>
+                <div class="progress" style="height:8px;background:var(--border-color)">
+                    <div class="progress-bar bg-warning score-bar"
+                         data-width="{{ score.breakdown.open_ports }}"></div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Экспозиция (25%)</span>
+                    <span>{{ score.breakdown.exposure }}</span>
+                </div>
+                <div class="progress" style="height:8px;background:var(--border-color)">
+                    <div class="progress-bar bg-info score-bar"
+                         data-width="{{ score.breakdown.exposure }}"></div>
+                </div>
+            </div>
+
+            <hr style="border-color:var(--border-color)">
+            <div class="d-flex justify-content-between">
+                <strong>Итого</strong>
+                {% with scan.risk_level as rl %}
+                <strong class="{% if rl == 'CRITICAL' %}risk-critical{% elif rl == 'HIGH' %}risk-high{% elif rl == 'MEDIUM' %}risk-medium{% elif rl == 'LOW' %}risk-low{% elif rl == 'SAFE' %}risk-safe{% endif %}">
+                    {{ score.total_score }}
+                </strong>
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <h5 class="mb-3"><i class="fas fa-lightbulb me-2"></i>Рекомендации</h5>
+            {% for rec in score.recommendations %}
+            <div class="mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}"
+                 style="border-color:var(--border-color)!important">
+                <p class="mb-0" style="font-size:0.9rem">{{ rec }}</p>
+            </div>
+            {% empty %}
+            <p class="text-secondary">Рекомендаций нет</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.score-bar').forEach(function(el) {
+        var width = parseFloat(el.dataset.width);
+        if (!isNaN(width)) {
+            el.style.width = Math.min(width, 100) + '%';
+        }
+    });
+});
+</script>
+{% endblock %}

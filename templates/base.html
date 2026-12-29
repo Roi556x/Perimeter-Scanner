@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Perimeter Scanner{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="/static/css/custom.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-logo"><i class="fas fa-shield-halved"></i></div>
+        <div class="sidebar-brand">Perimeter<br><small>Scanner v1.0</small></div>
+    </div>
+
+    <div class="sidebar-nav">
+        <div class="sidebar-section">Основное</div>
+        <a href="{% url 'dashboard' %}" class="nav-item {% block nav_dash %}{% endblock %}">
+            <i class="fas fa-gauge-high"></i><span>Дашборд</span>
+        </a>
+        <a href="{% url 'target_list' %}" class="nav-item {% block nav_targets %}{% endblock %}">
+            <i class="fas fa-crosshairs"></i><span>Цели</span>
+        </a>
+
+        <div class="sidebar-section">Сканирование</div>
+        <a href="{% url 'scan_list' %}" class="nav-item {% block nav_scans %}{% endblock %}">
+            <i class="fas fa-list"></i><span>Сканы</span>
+        </a>
+        <a href="{% url 'scan_create' %}" class="nav-item {% block nav_scan %}{% endblock %}">
+            <i class="fas fa-plus-circle"></i><span>Новый скан</span>
+        </a>
+        <a href="{% url 'vulnerability_list' %}" class="nav-item {% block nav_vulns %}{% endblock %}">
+            <i class="fas fa-bug"></i><span>Уязвимости</span>
+            {% if critical_count %}<span class="nav-badge">{{ critical_count }}</span>{% endif %}
+        </a>
+
+        <div class="sidebar-section">Система</div>
+        <a href="{% url 'settings' %}" class="nav-item {% block nav_settings %}{% endblock %}">
+            <i class="fas fa-gear"></i><span>Настройки</span>
+        </a>
+		<div class="px-3 py-3">
+		<button id="theme-toggle" class="btn btn-outline-secondary w-100">
+        <i class="fas fa-sun me-2"></i>
+        <span>Светлая тема</span>
+		</button>
+</div>
+    </div>
+</nav>
+
+<!-- Main -->
+<div class="main-content fade-in">
+    {% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show mb-3">
+        {{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const button = document.getElementById('theme-toggle');
+
+    function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+
+        if (button) {
+            if (theme === 'dark') {
+                button.innerHTML =
+                    '<i class="fas fa-sun me-2"></i><span>Светлая тема</span>';
+            } else {
+                button.innerHTML =
+                    '<i class="fas fa-moon me-2"></i><span>Тёмная тема</span>';
+            }
+        }
+    }
+
+    // Загружаем сохранённую тему
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    applyTheme(savedTheme);
+
+    // Переключаем тему при нажатии
+    if (button) {
+        button.addEventListener('click', function () {
+            const currentTheme =
+                document.documentElement.getAttribute('data-theme');
+
+            applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+        });
+    }
+});
+</script>
+</body>
+</html>
